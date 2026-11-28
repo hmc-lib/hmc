@@ -1,0 +1,14 @@
+prefix=@PREFIX@
+exec_prefix=${prefix}
+libdir=@LIBDIR@
+includedir=@INCLUDEDIR@
+datadir=@DATADIR@/hmc
+
+Name: hmc
+Description: A library for making a simple Wayland compositor
+Version: @VERSION@
+Cflags: -I${includedir}
+Libs: -L${libdir} -lhmc
+
+Requires: @REQUIRES@
+Requires.private: @REQUIRES_PRIVATE@

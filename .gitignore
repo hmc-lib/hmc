@@ -1,0 +1,14 @@
+*.o
+*.lo
+.*.sw*
+
+protocol/*-protocol.[ch]
+
+/.deps/
+/hmc.pc
+/libhmc/libhmc.a
+/libhmc/libhmc.so*
+/launch/hmc-launch
+/cursor/convert_font
+/cursor/cursor_data.h
+
