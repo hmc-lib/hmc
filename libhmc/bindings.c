@@ -31,8 +31,9 @@ static struct pointer_handler button_binding_handler = {
 	.button = handle_button,
 };
 
-/* each binding has its own allocation so a held key's pointer stays valid */
-static struct wl_list key_bindings, button_bindings;
+/* each binding has its own allocation: a held key keeps a pointer to its
+ * binding until release, so cleared bindings stay around, dead, until exit */
+static struct wl_list key_bindings, button_bindings, dead_bindings;
 
 const struct hmc_bindings hmc_bindings = {
 	.keyboard_handler = &key_binding_handler,
@@ -99,6 +100,8 @@ handle_binding(uint32_t time, struct press *press, uint32_t state, struct bindin
 		press->data = binding;
 	} else {
 		binding = press->data;
+		if (!binding || !binding->handler)
+			return true;
 	}
 
 	binding->handler(binding->data, time, binding->value, state);
@@ -123,6 +126,7 @@ bindings_initialize(void)
 {
 	wl_list_init(&key_bindings);
 	wl_list_init(&button_bindings);
+	wl_list_init(&dead_bindings);
 
 	return true;
 }
@@ -132,10 +136,24 @@ bindings_finalize(void)
 {
 	struct binding *binding, *tmp;
 
-	wl_list_for_each_safe (binding, tmp, &key_bindings, link)
+	hmc_clear_bindings();
+	wl_list_for_each_safe (binding, tmp, &dead_bindings, link)
 		free(binding);
-	wl_list_for_each_safe (binding, tmp, &button_bindings, link)
-		free(binding);
+}
+
+EXPORT void
+hmc_clear_bindings(void)
+{
+	struct binding *binding;
+
+	wl_list_for_each (binding, &key_bindings, link)
+		binding->handler = NULL;
+	wl_list_for_each (binding, &button_bindings, link)
+		binding->handler = NULL;
+	wl_list_insert_list(&dead_bindings, &key_bindings);
+	wl_list_insert_list(&dead_bindings, &button_bindings);
+	wl_list_init(&key_bindings);
+	wl_list_init(&button_bindings);
 }
 
 EXPORT int

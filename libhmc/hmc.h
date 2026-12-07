@@ -117,6 +117,8 @@ enum hmc_binding_type {
 typedef void (*hmc_binding_handler)(void *data, uint32_t time, uint32_t value, uint32_t state);
 
 int hmc_add_binding(enum hmc_binding_type type, uint32_t modifiers, uint32_t value, hmc_binding_handler handler, void *data);
+/* removes every binding; safe to call from a binding handler */
+void hmc_clear_bindings(void);
 
 struct hmc_manager {
 	void (*new_screen)(struct hmc_screen *screen);
