@@ -7,6 +7,7 @@
 #include "util.h"
 
 #include <errno.h>
+#include <stdlib.h>
 #include <wayland-util.h>
 #include <xkbcommon/xkbcommon.h>
 
@@ -15,6 +16,7 @@ struct binding {
 	uint32_t modifiers;
 	hmc_binding_handler handler;
 	void *data;
+	struct wl_list link;
 };
 
 static bool handle_key(struct keyboard *keyboard, uint32_t time, struct key *key, uint32_t state);
@@ -29,7 +31,8 @@ static struct pointer_handler button_binding_handler = {
 	.button = handle_button,
 };
 
-static struct wl_array key_bindings, button_bindings;
+/* each binding has its own allocation so a held key's pointer stays valid */
+static struct wl_list key_bindings, button_bindings;
 
 const struct hmc_bindings hmc_bindings = {
 	.keyboard_handler = &key_binding_handler,
@@ -37,11 +40,11 @@ const struct hmc_bindings hmc_bindings = {
 };
 
 static struct binding *
-find_binding(struct wl_array *bindings, uint32_t modifiers, uint32_t value)
+find_binding(struct wl_list *bindings, uint32_t modifiers, uint32_t value)
 {
 	struct binding *binding;
 
-	wl_array_for_each (binding, bindings) {
+	wl_list_for_each (binding, bindings, link) {
 		if (binding->value == value && (binding->modifiers == modifiers || binding->modifiers == HMC_MOD_ANY))
 			return binding;
 	}
@@ -118,8 +121,8 @@ handle_button(struct pointer_handler *handler, uint32_t time, struct button *but
 bool
 bindings_initialize(void)
 {
-	wl_array_init(&key_bindings);
-	wl_array_init(&button_bindings);
+	wl_list_init(&key_bindings);
+	wl_list_init(&button_bindings);
 
 	return true;
 }
@@ -127,15 +130,19 @@ bindings_initialize(void)
 void
 bindings_finalize(void)
 {
-	wl_array_release(&key_bindings);
-	wl_array_release(&button_bindings);
+	struct binding *binding, *tmp;
+
+	wl_list_for_each_safe (binding, tmp, &key_bindings, link)
+		free(binding);
+	wl_list_for_each_safe (binding, tmp, &button_bindings, link)
+		free(binding);
 }
 
 EXPORT int
 hmc_add_binding(enum hmc_binding_type type, uint32_t modifiers, uint32_t value, hmc_binding_handler handler, void *data)
 {
 	struct binding *binding;
-	struct wl_array *bindings;
+	struct wl_list *bindings;
 
 	switch (type) {
 	case HMC_BINDING_KEY:
@@ -148,13 +155,14 @@ hmc_add_binding(enum hmc_binding_type type, uint32_t modifiers, uint32_t value, 
 		return -EINVAL;
 	}
 
-	if (!(binding = wl_array_add(bindings, sizeof(*binding))))
+	if (!(binding = malloc(sizeof(*binding))))
 		return -ENOMEM;
 
 	binding->value = value;
 	binding->modifiers = modifiers;
 	binding->handler = handler;
 	binding->data = data;
+	wl_list_insert(bindings->prev, &binding->link);
 
 	return 0;
 }
